@@ -1,0 +1,44 @@
+Analyse des resultats - TP4 (BM25 et evaluation)
+
+1. Implementation et validation de BM25
+- Sur le corpus complet (N = 30, avgdl = 10.4333 apres pretraitement), BM25 parcourt
+  uniquement les postings lists des termes de la requete (5 a 15 documents visites
+  contre 30 pour la recherche cosinus du TP3).
+- Sur le mini-corpus du cours (N = 4, avgdl = 3.5), le test unitaire valide les
+  scores attendus a 1e-3 pres (D3 = 1.1150, D4 = 0.9919, D1 = 0.7576, D2 = 0.6740).
+  L'ecart avec rank_bm25 (BM25Okapi) vient du choix de l'IDF : BM25Okapi utilise
+  l'IDF RSJ avec plancher epsilon lorsque df >= N/2, alors que notre version utilise
+  l'IDF Lucene ln(1 + (N - df + 0.5)/(df + 0.5)) qui reste toujours positive.
+
+2. Effet des parametres k1 et b
+- Parametre k1 (saturation du TF, D26/D27/D28) : avec k1 = 0, le score est identique
+  pour tf = 1, 3 et 10 (1.7292). Plus k1 augmente (ex. k1 = 10), plus l'ecart entre
+  tf = 1 (1.5686) et tf = 10 (9.0038) grandit. L'asymptote de TF_sat est k1 + 1.
+- Parametre b (longueur, D29 court = 6 termes vs D30 long = 60 termes) : pour b = 0,
+  les deux documents ont le meme score (2.7174, ratio rho = 1.0000). A b = 0.75, le
+  document court obtient 2.9896 contre 1.3465 pour le long (rho = 2.2202).
+
+3. Comparaison Booleen AND, TF-IDF cosinus et BM25 (8 requetes)
+Modele               P@5      R@5      MAP      nDCG@5
+Booleen AND          0.0500   0.0500   0.0500   0.0740
+TF-IDF + cosinus     0.8250   0.8310   0.8603   0.9389
+BM25 (1.2 ; 0.75)    0.8250   0.8310   0.8582   0.9269
+
+- Booleen AND est trop strict : il exige tous les termes de la requete, ce qui donne
+  souvent 0 resultat sur des requetes de 3 a 5 mots.
+- TF-IDF et BM25 obtiennent des classements tres proches (Spearman rho_s >= 0.994 sur
+  les 5 requetes du TP3). TF-IDF depasse legerement BM25 sur Q5 ("boolean retrieval
+  search", AP = 0.7875 vs 0.7708) car l'ajout du long document D30 (60 termes) monte
+  avgdl a 10.43, ce qui favorise artificiellement le document court D6 (6 termes,
+  non pertinent pour Q5) face a D10 (8 termes).
+
+4. Optimisation de (k1, b), PRF et limites observees
+- Sur la grille (25 couples), MAP apprentissage passe de 0.8856 (1.2 ; 0.75) a 0.8923
+  pour (0.5 ; 0.0), mais le MAP test reste identique (0.8125). Sur un petit corpus
+  de 30 documents courts (souvent tf = 1) et 8 requetes, regler (k1, b) apporte peu
+  et expose au sur-apprentissage.
+- Pseudo-relevance feedback (m=3, e=5, alpha=0.5) : le MAP reste stable a 0.8582.
+  Certains termes ajoutes enrichissent le contexte (ex: "semantic", "continuous" sur Q3),
+  mais d'autres introduisent du bruit ou une derive de requete (ex: "bm25" sur Q1).
+  Comme les deux modeles restent purement lexicaux, ils ne resolvent pas les
+  synonymes absents des documents (probleme "voiture / automobile").
